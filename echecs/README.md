@@ -8,6 +8,7 @@ Un seul fichier (`index.html`), hébergeable gratuitement sur GitHub Pages.
 - Un joueur clique sur « Créer une partie » et envoie le lien (ou le code) à l'autre.
 - Les deux navigateurs se connectent directement (WebRTC via PeerJS).
 - Règles complètes grâce à chess.js : roque, prise en passant, promotion, échec et mat, pat, nulle.
+- Mode « contre l'ordinateur » (3 niveaux, moteur intégré, sans connexion) ; la couleur se choisit ou se tire au hasard.
 - Couleurs tirées au hasard, plateau retourné pour les Noirs, abandon, proposition de nulle, revanche.
 
 ## Publier sur GitHub Pages

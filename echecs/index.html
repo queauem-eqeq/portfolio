@@ -116,6 +116,21 @@
       <input id="codeInput" placeholder="Code de la partie" autocapitalize="characters" maxlength="8">
       <button id="btnJoin" class="sec" style="flex:0 0 auto">Rejoindre</button>
     </div>
+    <hr style="border:0;border-top:1px solid #55514c;margin:16px 0">
+    <p class="muted" style="text-align:center;margin:0 0 6px">ou jouer contre l'ordinateur</p>
+    <div class="row">
+      <select id="aiLevel" style="flex:1;padding:10px;border-radius:8px;background:#1f1d1b;color:#f2f2f2;border:1px solid #666;font:inherit">
+        <option value="1">Facile</option>
+        <option value="2" selected>Moyen</option>
+        <option value="3">Difficile</option>
+      </select>
+      <select id="aiColor" style="flex:1;padding:10px;border-radius:8px;background:#1f1d1b;color:#f2f2f2;border:1px solid #666;font:inherit">
+        <option value="r">Couleur au hasard</option>
+        <option value="w">Je joue les Blancs</option>
+        <option value="b">Je joue les Noirs</option>
+      </select>
+    </div>
+    <div class="row"><button id="btnAI" class="sec">Jouer contre l'ordinateur</button></div>
   </section>
 
   <!-- Attente -->
@@ -140,6 +155,7 @@
       <div class="row" style="margin-top:0">
         <button id="btnDraw" class="sec">Proposer nulle</button>
         <button id="btnResign" class="danger">Abandonner</button>
+        <button id="btnMenu" class="sec">Menu</button>
       </div>
       <div id="offer" class="row hidden"></div>
     </div>
@@ -201,6 +217,7 @@ let selected = null, targets = [];
 let lastMove = null;
 let over = false;
 let started = false;
+let vsAI = false, aiLevel = 2, aiToken = 0;
 let resultText = "";
 
 /* ---------- Écrans ---------- */
@@ -313,13 +330,16 @@ function newGame() {
   game = new Chess();
   selected = null; targets = []; lastMove = null; over = false; started = true; resultText = "";
   history.replaceState(null, "", location.pathname);
-  $("oppState").textContent = "● connecté";
+  aiToken++;
+  $("oppState").textContent = vsAI ? "" : "● connecté";
+  $("btnDraw").classList.toggle("hidden", vsAI);
   $("meName").innerHTML = `<span class="dot ${myColor}"></span>Vous (${myColor === "w" ? "Blancs" : "Noirs"})`;
-  $("oppName").innerHTML = `<span class="dot ${myColor === "w" ? "b" : "w"}"></span>Adversaire`;
+  $("oppName").innerHTML = `<span class="dot ${myColor === "w" ? "b" : "w"}"></span>${vsAI ? "Ordinateur (" + ["", "facile", "moyen", "difficile"][aiLevel] + ")" : "Adversaire"}`;
   $("btnDraw").disabled = false; $("btnResign").disabled = false;
   hideOffer();
   show("game");
   render(); updateStatus();
+  if (vsAI) aiMove();
 }
 
 function afterMove() {
@@ -338,9 +358,15 @@ function endGame(text) {
   over = true; resultText = text;
   $("btnDraw").disabled = true; $("btnResign").disabled = true;
   setStatus(text);
-  showOffer("Partie terminée.", [["Proposer une revanche", () => {
-    send({ t: "rematch" }); hideOffer(); setStatus(text + " Revanche proposée…");
-  }]]);
+  if (vsAI) {
+    showOffer("Partie terminée.", [["Rejouer (couleurs inversées)", () => {
+      myColor = myColor === "w" ? "b" : "w"; newGame();
+    }]]);
+  } else {
+    showOffer("Partie terminée.", [["Proposer une revanche", () => {
+      send({ t: "rematch" }); hideOffer(); setStatus(text + " Revanche proposée…");
+    }]]);
+  }
   render();
 }
 
@@ -422,6 +448,7 @@ function doMove(from, to, promotion) {
     lastMove = { from: mv.from, to: mv.to };
     send({ t: "move", from, to, promotion });
     afterMove();
+    if (vsAI && !over) aiMove();
   } catch { selected = null; targets = []; render(); }
 }
 
@@ -464,6 +491,99 @@ $("btnResign").onclick = () => {
   send({ t: "resign" }); endGame("Vous avez abandonné.");
 };
 $("btnDraw").onclick = () => { if (!over) { send({ t: "draw-offer" }); setStatus("Nulle proposée…"); setTimeout(updateStatus, 2000); } };
+
+/* ---------- Ordinateur (moteur minimax + élagage alpha-bêta) ---------- */
+const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+
+function evaluate(g) { // du point de vue des Blancs
+  let s = 0;
+  const b = g.board();
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const x = b[r][c]; if (!x) continue;
+    let v = VAL[x.type];
+    const center = 3.5 - Math.max(Math.abs(r - 3.5), Math.abs(c - 3.5)); // 0..3
+    if (x.type === "n" || x.type === "b") v += center * 9;
+    else if (x.type === "q") v += center * 3;
+    else if (x.type === "p") v += (x.color === "w" ? 6 - r : r - 1) * 8 + center * 4;
+    else if (x.type === "k") v += (x.color === "w" ? r - 3 : 4 - r) * 6; // roi plutôt à l'abri
+    s += x.color === "w" ? v : -v;
+  }
+  return s;
+}
+
+function orderMoves(ms) {
+  const sc = (m) => (m.captured ? 10 * VAL[m.captured] - VAL[m.piece] : 0) + (m.promotion ? 800 : 0);
+  return ms.sort((a, b) => sc(b) - sc(a));
+}
+
+const TIMEOUT = {};
+let deadline = 0;
+function negamax(g, depth, alpha, beta, color) {
+  if (deadline && Date.now() > deadline) throw TIMEOUT;
+  if (depth === 0) return color * evaluate(g);
+  const ms = g.moves({ verbose: true });
+  if (!ms.length) return g.inCheck() ? -100000 - depth : 0;
+  let best = -Infinity;
+  for (const m of orderMoves(ms)) {
+    g.move({ from: m.from, to: m.to, promotion: m.promotion });
+    const sc = -negamax(g, depth - 1, -beta, -alpha, -color);
+    g.undo();
+    if (sc > best) best = sc;
+    if (best > alpha) alpha = best;
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+
+function pickAiMove() {
+  const g = new Chess(game.fen());
+  const color = g.turn() === "w" ? 1 : -1;
+  const maxD = aiLevel === 1 ? 1 : aiLevel === 2 ? 2 : 4;
+  const noise = aiLevel === 1 ? 120 : aiLevel === 2 ? 15 : 3;
+  deadline = aiLevel === 3 ? Date.now() + 1800 : 0; // « Difficile » : 1,8 s max par coup
+  const ms = orderMoves(g.moves({ verbose: true }));
+  let best = ms[0];
+  for (let d = 1; d <= maxD; d++) {
+    let dBest = null, dSc = -Infinity;
+    try {
+      for (const m of ms) {
+        g.move({ from: m.from, to: m.to, promotion: m.promotion });
+        const sc = -negamax(g, d - 1, -Infinity, Infinity, -color) + Math.random() * noise;
+        g.undo();
+        if (sc > dSc) { dSc = sc; dBest = m; }
+      }
+    } catch (e) { if (e === TIMEOUT) break; throw e; }
+    best = dBest;
+  }
+  deadline = 0;
+  return best;
+}
+
+function aiMove() {
+  if (!vsAI || over || game.turn() === myColor) return;
+  const token = aiToken;
+  setStatus("L'ordinateur réfléchit…");
+  setTimeout(() => {
+    if (token !== aiToken || over) return;
+    const m = pickAiMove();
+    if (!m) return;
+    const mv = game.move({ from: m.from, to: m.to, promotion: m.promotion });
+    lastMove = { from: mv.from, to: mv.to };
+    afterMove();
+  }, 400);
+}
+
+$("btnAI").onclick = () => {
+  vsAI = true;
+  aiLevel = parseInt($("aiLevel").value, 10);
+  const c = $("aiColor").value;
+  myColor = c === "r" ? (Math.random() < 0.5 ? "w" : "b") : c;
+  newGame();
+};
+$("btnMenu").onclick = () => {
+  if (started && !over && !confirm("Quitter la partie en cours ?")) return;
+  location.href = location.pathname;
+};
 
 applyCfg(false);
 
