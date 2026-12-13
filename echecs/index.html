@@ -31,11 +31,15 @@
     font-size: .9rem; user-select: all; }
   small, .muted { color: #b9b4ad; }
 
-  #board { display: grid; grid-template-columns: repeat(8, 1fr); width: 100%;
-    aspect-ratio: 1; border-radius: 6px; overflow: hidden; user-select: none;
-    touch-action: manipulation; }
+  /* Taille des cases fixe (identique pour toutes les cases, quel que soit le contenu) */
+  :root { --sq: 64px; }
+  @media (max-width: 540px) { :root { --sq: 44px; } }
+  #board { display: grid; grid-template-columns: repeat(8, var(--sq)); grid-template-rows: repeat(8, var(--sq));
+    width: calc(8 * var(--sq)); height: calc(8 * var(--sq)); margin: 0 auto;
+    border-radius: 6px; overflow: hidden; user-select: none; touch-action: manipulation; }
   .sq { position: relative; display: flex; align-items: center; justify-content: center;
-    font-size: min(10.5vw, 58px); line-height: 1; cursor: pointer; }
+    width: var(--sq); height: var(--sq); overflow: hidden;
+    font-size: calc(var(--sq) * .72); line-height: 1; cursor: pointer; }
   .sq.l { background: var(--light); } .sq.d { background: var(--dark); }
   .sq.last::before { content: ""; position: absolute; inset: 0; background: var(--last); }
   .sq.sel { background: var(--sel); }
