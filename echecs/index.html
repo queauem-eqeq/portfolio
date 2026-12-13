@@ -329,7 +329,7 @@ function hostRematch() {
 function newGame() {
   game = new Chess();
   selected = null; targets = []; lastMove = null; over = false; started = true; resultText = "";
-  history.replaceState(null, "", location.pathname);
+  try { history.replaceState(null, "", location.pathname); } catch {}
   aiToken++;
   $("oppState").textContent = vsAI ? "" : "● connecté";
   $("btnDraw").classList.toggle("hidden", vsAI);
@@ -582,7 +582,7 @@ $("btnAI").onclick = () => {
 };
 $("btnMenu").onclick = () => {
   if (started && !over && !confirm("Quitter la partie en cours ?")) return;
-  location.href = location.pathname;
+  location.reload();
 };
 
 applyCfg(false);
