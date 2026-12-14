@@ -459,3 +459,16 @@ input[type=color]::-webkit-color-swatch { border: 0; }
   .big-btn small { max-width: 45%; }
   .block-head .label.dim { text-align: right; }
 }
+
+/* ---------- Application installée / plein écran ---------- */
+#fsBtn .fs-off, #fsBtn.is-fs .fs-on { display: none; }
+#fsBtn.is-fs .fs-off { display: block; }
+#installBtn { color: var(--accent); }
+.topbar { padding-top: max(12px, env(safe-area-inset-top)); padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
+.footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+@media (max-width: 600px) { .topbar { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); } }
+.standalone .footer { display: none; }
+.standalone body, :fullscreen body { overscroll-behavior: none; }
+.standalone .board-box, :fullscreen .board-box { touch-action: none; }
+.app-box { display: flex; flex-direction: column; gap: 12px; }
+.app-box ol { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; }

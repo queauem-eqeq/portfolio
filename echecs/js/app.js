@@ -1,6 +1,7 @@
 import { applyPrefs } from "./prefs.js";
 import { initSupabase, onAuth, session, configured } from "./supa.js";
 import { avatar, esc, $ } from "./ui.js";
+import { onPwa, canInstall, install, toggleFullscreen, fullscreenSupported, isFullscreen } from "./pwa.js";
 
 applyPrefs();
 
@@ -60,6 +61,19 @@ function renderUser() {
     slot.innerHTML = `<a class="btn sm" href="#/connexion">Connexion</a>`;
   }
 }
+
+function renderPwa() {
+  $("#installBtn").classList.toggle("hidden", !canInstall());
+  const fs = $("#fsBtn");
+  const appFs = matchMedia("(display-mode: fullscreen)").matches && !isFullscreen(); // déjà en plein écran (application installée)
+  fs.classList.toggle("hidden", !fullscreenSupported() || appFs);
+  fs.classList.toggle("is-fs", isFullscreen());
+  fs.title = isFullscreen() ? "Quitter le plein écran" : "Plein écran";
+}
+$("#installBtn").onclick = install;
+$("#fsBtn").onclick = toggleFullscreen;
+onPwa(renderPwa);
+renderPwa();
 
 addEventListener("hashchange", route);
 onAuth(renderUser);

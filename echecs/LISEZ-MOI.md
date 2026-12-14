@@ -17,6 +17,7 @@ Site d'échecs inspiré de lichess, hébergé sur GitHub Pages, avec une base Su
 - **Classement Elo** : départ à 1500, facteur K 40 pendant les 30 premières parties puis 20.
 - **Profil** : statistiques, courbe Elo, historique des parties (y compris contre l'ordinateur).
 - **Préférences** : 4 styles de pièces (Classique, Minimal, Pixel, Lettres), 5 palettes de pièces plus des couleurs libres, 11 plateaux plus des couleurs libres et des cases hachurées, couleur d'accent, options de jeu. Elles sont enregistrées sur l'appareil et synchronisées avec le compte.
+- **Application installable (PWA)** : icône sur l'écran d'accueil, lancement en plein écran sans barre du navigateur, fonctionnement hors connexion pour les parties contre l'ordinateur et sur le même écran. Un bouton plein écran est aussi disponible dans la barre du haut.
 - Taille des cases fixe : 64 px sur ordinateur, 46 px sur mobile.
 
 Sans configuration Supabase, le site fonctionne déjà pour les parties contre l'ordinateur et sur le même écran.

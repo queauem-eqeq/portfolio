@@ -3,6 +3,7 @@ import { prefs, setPrefs, BOARDS, PIECE_COLORS, ACCENTS, DEFAULTS, boardSvg } fr
 import { PIECE_SETS, pieceSvg, svgUrl } from "../pieces.js";
 import { configured, sb, session, loadMyProfile, uploadAvatar, signOut, updatePassword, onAuth, rpc } from "../supa.js";
 import { avatar, esc, toast, go, confirmBox } from "../ui.js";
+import { onPwa, canInstall, install, isStandalone, isIOS, toggleFullscreen, fullscreenSupported, isFullscreen } from "../pwa.js";
 
 const SAMPLE = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 3 5";
 
@@ -51,6 +52,7 @@ export async function render(root) {
           </div>
           <button class="btn ghost sm" id="resetPrefs">Réinitialiser l'apparence</button>
         </section>
+        <section class="block" id="app"></section>
         <section class="block" id="account"></section>
       </div>
     </div></div>`;
@@ -156,5 +158,22 @@ export async function render(root) {
   paintAccount();
   const off = onAuth(paintAccount);
 
-  return () => { off(); ro.disconnect(); cg.destroy(); };
+  /* ---------- Application ---------- */
+  function paintApp() {
+    const box = $("#app");
+    let h = `<h2 class="label">Application</h2><div class="app-box">`;
+    if (isStandalone()) h += `<p class="muted small">L'application est installée sur cet appareil et s'ouvre en plein écran.</p>`;
+    else if (canInstall()) h += `<p class="muted small">Installez Échiquier comme une application : icône sur l'écran d'accueil, lancement en plein écran, sans barre du navigateur.</p><div class="row"><button class="btn accent" id="doInstall">Installer l'application</button></div>`;
+    else if (isIOS()) h += `<p class="muted small">Sur iPhone ou iPad, avec Safari :</p><ol><li>Touchez le bouton <b>Partager</b> (carré avec une flèche).</li><li>Choisissez <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li><li>Lancez Échiquier depuis son icône : il s'ouvre sans barre du navigateur.</li></ol>`;
+    else h += `<p class="muted small">Pour installer l'application, ouvrez ce site dans Chrome ou Edge, puis menu ⋮ → <b>Installer l'application</b> (ou <b>Ajouter à l'écran d'accueil</b> sur Android).</p>`;
+    if (fullscreenSupported() && !(matchMedia("(display-mode: fullscreen)").matches && !isFullscreen()))
+      h += `<div class="row"><button class="btn" id="doFs">${isFullscreen() ? "Quitter le plein écran" : "Passer en plein écran"}</button></div>`;
+    box.innerHTML = h + `</div>`;
+    $("#doInstall")?.addEventListener("click", install);
+    $("#doFs")?.addEventListener("click", toggleFullscreen);
+  }
+  paintApp();
+  const offPwa = onPwa(paintApp);
+
+  return () => { off(); offPwa(); ro.disconnect(); cg.destroy(); };
 }
